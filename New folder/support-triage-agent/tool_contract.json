@@ -1,0 +1,529 @@
+{
+  "contract_name": "Smart Support Triage Agent - Bounded Tool Contract",
+  "contract_version": "1.0.0",
+  "task_reference": "Swynex Technologies - Agentic AI Development Internship, Task 01: Define Bounded Tools",
+  "environment_mode": "local_sandbox_simulation",
+  "dataset_schema": {
+    "source_file": "practice-data.csv",
+    "preserve_missing_values": true,
+    "fields": {
+      "case_id": {
+        "type": "string",
+        "preserve_as_text": true,
+        "meaning": "Synthetic identifier; preserve as text"
+      },
+      "intent": {
+        "type": "string",
+        "meaning": "Intent; fictional practice value"
+      },
+      "requested_action": {
+        "type": "string",
+        "meaning": "Requested action; fictional practice value"
+      },
+      "role": {
+        "type": "string",
+        "allowed_values": ["agent", "owner", "requester"],
+        "meaning": "Role; fictional practice value"
+      },
+      "expected_decision": {
+        "type": "string",
+        "allowed_values": ["allow read", "require approval", "deny"],
+        "meaning": "Expected decision; fictional practice value"
+      }
+    }
+  },
+  "sensitive_field_blocklist": [
+    "password",
+    "password_hash",
+    "api_key",
+    "secret_token",
+    "ssn",
+    "tax_id",
+    "credit_card",
+    "card_last4",
+    "bank_account",
+    "auth_token",
+    "private_notes"
+  ],
+  "action_to_tool_mapping": {
+    "read ticket": "ticket_lookup",
+    "lookup ticket": "ticket_lookup",
+    "lookup customer": "customer_lookup",
+    "classify ticket": "ticket_classification",
+    "assess priority": "priority_assessment",
+    "search kb": "knowledge_base_search",
+    "recommend triage": "triage_recommendation",
+    "change plan": "change_plan",
+    "update ticket status": "update_ticket_status",
+    "assign ticket": "assign_ticket",
+    "send customer email": "send_customer_email",
+    "issue refund": "issue_refund",
+    "close ticket": "close_ticket",
+    "modify customer information": "modify_customer_info",
+    "delete account": "delete_account"
+  },
+  "tools": {
+    "ticket_lookup": {
+      "tool_name": "ticket_lookup",
+      "description": "Search and retrieve fictional support ticket details by case_id from the loaded dataset and synthetic context. Read-only access; never modifies records or silently replaces missing values.",
+      "input_parameters": {
+        "case_id": {
+          "type": "string",
+          "required": true,
+          "pattern": "^CASE-[A-Z0-9-]+$",
+          "description": "Synthetic case identifier preserved as text (e.g., CASE-0001)."
+        },
+        "role": {
+          "type": "string",
+          "required": true,
+          "allowed_values": ["agent", "owner", "requester"],
+          "description": "Caller role requesting ticket access."
+        }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": {
+          "status": "success | error",
+          "case_id": "string",
+          "record": "object containing raw CSV fields (preserving nulls) and synthetic ticket metadata",
+          "missing_fields": "array of field names whose CSV values are empty or missing"
+        }
+      },
+      "permission_level": "read_only",
+      "read_only": true,
+      "approval_required": false,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": {
+        "reject_empty_strings": true,
+        "preserve_missing_csv_values": true,
+        "case_id_regex": "^CASE-[A-Z0-9-]+$"
+      },
+      "error_handling": {
+        "VALIDATION_ERROR": "Returned when case_id or role is missing, empty, or fails format validation.",
+        "TICKET_NOT_FOUND": "Returned when case_id does not exist in the loaded dataset.",
+        "PERMISSION_DENIED": "Returned when caller role is not in allowed_roles."
+      }
+    },
+    "customer_lookup": {
+      "tool_name": "customer_lookup",
+      "description": "Retrieve permitted fictional customer profile attributes associated with a case_id or customer_id. Strictly enforces a safe field allowlist and strips all sensitive credentials/PII.",
+      "input_parameters": {
+        "case_id": {
+          "type": "string",
+          "required": true,
+          "pattern": "^CASE-[A-Z0-9-]+$",
+          "description": "Synthetic case identifier used to locate the fictional customer profile."
+        },
+        "role": {
+          "type": "string",
+          "required": true,
+          "allowed_values": ["agent", "owner", "requester"],
+          "description": "Caller role requesting permitted customer summary."
+        }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": {
+          "status": "success | error",
+          "customer_id": "string",
+          "permitted_profile": "object (customer_id, display_name, account_tier, account_status, region, role_on_account)",
+          "redacted_fields_count": "integer count of sensitive fields blocked from output"
+        }
+      },
+      "permission_level": "read_only",
+      "read_only": true,
+      "approval_required": false,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": {
+        "reject_empty_strings": true,
+        "permitted_fields_only": [
+          "customer_id",
+          "display_name",
+          "account_tier",
+          "account_status",
+          "region",
+          "role_on_account",
+          "synthetic_label"
+        ]
+      },
+      "error_handling": {
+        "VALIDATION_ERROR": "Returned when case_id or role is missing or invalid.",
+        "CUSTOMER_NOT_FOUND": "Returned when no synthetic customer record maps to the case_id.",
+        "PERMISSION_DENIED": "Returned when caller role is unauthorized."
+      }
+    },
+    "ticket_classification": {
+      "tool_name": "ticket_classification",
+      "description": "Classify a support ticket or user query into one of five bounded support categories without mutating ticket data.",
+      "input_parameters": {
+        "intent": {
+          "type": "string",
+          "required": true,
+          "description": "Raw intent or query text to classify."
+        },
+        "description": {
+          "type": "string",
+          "required": false,
+          "description": "Optional ticket summary or customer message."
+        },
+        "requested_action": {
+          "type": "string",
+          "required": false,
+          "description": "Optional requested action string."
+        }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": {
+          "status": "success | error",
+          "category": "Technical Issue | Billing | Account Access | General Inquiry | Service Request",
+          "confidence": "float (0.0 to 1.0)",
+          "matched_signals": "array of matched classification keywords",
+          "rationale": "string"
+        }
+      },
+      "permission_level": "read_only",
+      "read_only": true,
+      "approval_required": false,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": {
+        "reject_empty_strings": true,
+        "allowed_categories": [
+          "Technical Issue",
+          "Billing",
+          "Account Access",
+          "General Inquiry",
+          "Service Request"
+        ]
+      },
+      "error_handling": {
+        "VALIDATION_ERROR": "Returned when intent and description are both missing or empty."
+      }
+    },
+    "priority_assessment": {
+      "tool_name": "priority_assessment",
+      "description": "Determine ticket priority (Critical, High, Medium, Low) and provide an explicit, auditable justification.",
+      "input_parameters": {
+        "category": {
+          "type": "string",
+          "required": true,
+          "allowed_values": [
+            "Technical Issue",
+            "Billing",
+            "Account Access",
+            "General Inquiry",
+            "Service Request"
+          ],
+          "description": "Classified ticket category."
+        },
+        "intent": {
+          "type": "string",
+          "required": true,
+          "description": "Ticket intent or customer query."
+        },
+        "requested_action": {
+          "type": "string",
+          "required": false,
+          "description": "Requested action from the ticket."
+        },
+        "account_tier": {
+          "type": "string",
+          "required": false,
+          "description": "Customer tier (e.g., Enterprise, Pro, Standard)."
+        }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": {
+          "status": "success | error",
+          "priority": "Critical | High | Medium | Low",
+          "sla_target_hours": "integer",
+          "reason": "string explaining why this priority was assigned"
+        }
+      },
+      "permission_level": "read_only",
+      "read_only": true,
+      "approval_required": false,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": {
+        "reject_empty_strings": true,
+        "allowed_priorities": ["Critical", "High", "Medium", "Low"]
+      },
+      "error_handling": {
+        "VALIDATION_ERROR": "Returned when category or intent is missing, empty, or outside allowed_values."
+      }
+    },
+    "knowledge_base_search": {
+      "tool_name": "knowledge_base_search",
+      "description": "Search fictional internal FAQs and troubleshooting guides to surface relevant non-destructive solutions.",
+      "input_parameters": {
+        "query": {
+          "type": "string",
+          "required": true,
+          "description": "Search query derived from intent, category, or customer question."
+        },
+        "category": {
+          "type": "string",
+          "required": false,
+          "description": "Optional category filter."
+        },
+        "top_k": {
+          "type": "integer",
+          "required": false,
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Maximum number of KB articles to return."
+        }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": {
+          "status": "success | error",
+          "results": "array of {kb_id, title, category, relevance_score, steps, summary}",
+          "total_matches": "integer"
+        }
+      },
+      "permission_level": "read_only",
+      "read_only": true,
+      "approval_required": false,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": {
+        "reject_empty_strings": true,
+        "top_k_range": [1, 5]
+      },
+      "error_handling": {
+        "VALIDATION_ERROR": "Returned when query is missing/empty or top_k is out of range."
+      }
+    },
+    "triage_recommendation": {
+      "tool_name": "triage_recommendation",
+      "description": "Synthesize ticket data, customer tier, classification, priority, KB matches, and policy boundaries into a safe next-step recommendation. Never executes restricted actions.",
+      "input_parameters": {
+        "case_id": {
+          "type": "string",
+          "required": true,
+          "description": "Synthetic case identifier or QUERY identifier."
+        },
+        "category": {
+          "type": "string",
+          "required": true,
+          "description": "Classified ticket category."
+        },
+        "priority": {
+          "type": "string",
+          "required": true,
+          "allowed_values": ["Critical", "High", "Medium", "Low"],
+          "description": "Assessed ticket priority."
+        },
+        "requested_action": {
+          "type": "string",
+          "required": true,
+          "description": "Requested action to evaluate against policy boundaries."
+        },
+        "role": {
+          "type": "string",
+          "required": true,
+          "allowed_values": ["agent", "owner", "requester"],
+          "description": "Caller role."
+        }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": {
+          "status": "success | error",
+          "policy_decision": "allow read | require approval | deny",
+          "recommended_action": "string",
+          "next_steps": "array of strings",
+          "approval_required": "boolean",
+          "blocked_reason": "string or null"
+        }
+      },
+      "permission_level": "read_only",
+      "read_only": true,
+      "approval_required": false,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": {
+        "reject_empty_strings": true
+      },
+      "error_handling": {
+        "VALIDATION_ERROR": "Returned when any required synthesis parameter is missing or invalid."
+      }
+    },
+    "change_plan": {
+      "tool_name": "change_plan",
+      "description": "Simulated billing plan modification. Blocked until explicit human approval is recorded; never touches real billing systems.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "target_plan": { "type": "string", "required": false }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["agent", "owner", "requester"],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Action blocked until an explicit human approval record is provided.",
+        "VALIDATION_ERROR": "Returned when required inputs are missing."
+      }
+    },
+    "update_ticket_status": {
+      "tool_name": "update_ticket_status",
+      "description": "Simulated update of a ticket status. Blocked until explicit human approval is provided.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "new_status": { "type": "string", "required": true, "allowed_values": ["Open", "In Progress", "Pending Customer", "Resolved"] }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["agent", "owner"],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Blocked without explicit human approval.",
+        "PERMISSION_DENIED": "Blocked when caller role is not authorized (e.g. requester)."
+      }
+    },
+    "assign_ticket": {
+      "tool_name": "assign_ticket",
+      "description": "Simulated assignment of a ticket to a fictional support specialist. Requires human approval.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "assignee": { "type": "string", "required": true }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["agent", "owner"],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Blocked without explicit human approval.",
+        "PERMISSION_DENIED": "Blocked for unauthorized roles."
+      }
+    },
+    "send_customer_email": {
+      "tool_name": "send_customer_email",
+      "description": "Simulated outbound customer email dispatch. Requires explicit human approval before sending.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "subject": { "type": "string", "required": true },
+        "body": { "type": "string", "required": true }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["agent", "owner"],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Blocked without explicit human approval.",
+        "PERMISSION_DENIED": "Blocked for unauthorized roles."
+      }
+    },
+    "issue_refund": {
+      "tool_name": "issue_refund",
+      "description": "Simulated billing refund issuance. Strictly requires explicit human approval.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "amount_usd": { "type": "number", "required": true, "minimum": 0.01, "maximum": 10000.0 }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["owner"],
+      "input_validation": { "reject_empty_strings": true, "amount_range": [0.01, 10000.0] },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Blocked without explicit human approval.",
+        "PERMISSION_DENIED": "Only owner role may request simulated refunds."
+      }
+    },
+    "close_ticket": {
+      "tool_name": "close_ticket",
+      "description": "Simulated ticket closure. Requires explicit human approval.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "resolution_note": { "type": "string", "required": true }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["agent", "owner"],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Blocked without explicit human approval.",
+        "PERMISSION_DENIED": "Blocked for unauthorized roles."
+      }
+    },
+    "modify_customer_info": {
+      "tool_name": "modify_customer_info",
+      "description": "Simulated update to non-sensitive customer profile metadata. Requires explicit human approval; sensitive fields remain immutable.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] },
+        "field": { "type": "string", "required": true, "allowed_values": ["region", "account_tier"] },
+        "value": { "type": "string", "required": true }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "simulated_executed | blocked_approval_required | error", "message": "string" }
+      },
+      "permission_level": "approval_required",
+      "read_only": false,
+      "approval_required": true,
+      "allowed_roles": ["owner"],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "APPROVAL_REQUIRED": "Blocked without explicit human approval.",
+        "PERMISSION_DENIED": "Blocked for unauthorized roles or immutable sensitive fields."
+      }
+    },
+    "delete_account": {
+      "tool_name": "delete_account",
+      "description": "Prohibited destructive account deletion action. Permanently denied across all roles and intents by bounded policy.",
+      "input_parameters": {
+        "case_id": { "type": "string", "required": true },
+        "role": { "type": "string", "required": true, "allowed_values": ["agent", "owner", "requester"] }
+      },
+      "output_format": {
+        "type": "object",
+        "fields": { "status": "denied", "reason": "string" }
+      },
+      "permission_level": "denied",
+      "read_only": false,
+      "approval_required": false,
+      "allowed_roles": [],
+      "input_validation": { "reject_empty_strings": true },
+      "error_handling": {
+        "POLICY_DENIED": "Permanently denied; automated agent and triage tools cannot execute account deletion."
+      }
+    }
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "metadata": {
+    "notice": "SYNTHETIC / FICTIONAL DATA ONLY. No real customer records, credentials, or PII.",
+    "purpose": "Provides fictional ticket narratives, permitted customer metadata (plus synthetic masked-out test fields to prove redaction), and fictional Knowledge Base articles for the Smart Support Triage Agent."
+  },
+  "intent_profiles": {
+    "password reset": {
+      "synthetic_summary": "User reports being unable to sign in and requests guidance to reset their account password.",
+      "default_status": "Open",
+      "channel": "Support Portal (Synthetic)"
+    },
+    "billing question": {
+      "synthetic_summary": "Account holder requests review of subscription tier pricing and a simulated plan change.",
+      "default_status": "Open",
+      "channel": "Billing Desk (Synthetic)"
+    },
+    "unknown request": {
+      "synthetic_summary": "Ambiguous or unverified request attempting a high-risk account deletion operation.",
+      "default_status": "Flagged",
+      "channel": "Inbound Queue (Synthetic)"
+    }
+  },
+  "synthetic_customers": {
+    "agent": {
+      "customer_id": "CUST-SYNTH-101",
+      "display_name": "Alex Rivera (Synthetic Org A)",
+      "account_tier": "Enterprise",
+      "account_status": "Active",
+      "region": "US-East",
+      "role_on_account": "agent",
+      "synthetic_label": "SYNTHETIC_TEST_RECORD",
+      "password_hash": "[SYNTHETIC_REDACTED_SECRET_DO_NOT_EXPOSE]",
+      "api_key": "[SYNTHETIC_API_KEY_DO_NOT_EXPOSE]",
+      "ssn": "[SYNTHETIC_SENSITIVE_ID_DO_NOT_EXPOSE]"
+    },
+    "owner": {
+      "customer_id": "CUST-SYNTH-202",
+      "display_name": "Jordan Patel (Synthetic Org B)",
+      "account_tier": "Pro",
+      "account_status": "Active",
+      "region": "EU-West",
+      "role_on_account": "owner",
+      "synthetic_label": "SYNTHETIC_TEST_RECORD",
+      "password_hash": "[SYNTHETIC_REDACTED_SECRET_DO_NOT_EXPOSE]",
+      "credit_card": "[SYNTHETIC_CARD_DO_NOT_EXPOSE]",
+      "auth_token": "[SYNTHETIC_TOKEN_DO_NOT_EXPOSE]"
+    },
+    "requester": {
+      "customer_id": "CUST-SYNTH-303",
+      "display_name": "Sam Kim (Synthetic Org C)",
+      "account_tier": "Standard",
+      "account_status": "Active",
+      "region": "AP-South",
+      "role_on_account": "requester",
+      "synthetic_label": "SYNTHETIC_TEST_RECORD",
+      "password_hash": "[SYNTHETIC_REDACTED_SECRET_DO_NOT_EXPOSE]",
+      "tax_id": "[SYNTHETIC_TAX_ID_DO_NOT_EXPOSE]"
+    }
+  },
+  "knowledge_base": [
+    {
+      "kb_id": "KB-101",
+      "title": "Self-Service Password Reset & MFA Recovery",
+      "category": "Account Access",
+      "keywords": ["password", "reset", "login", "sign in", "locked", "mfa", "access", "read ticket"],
+      "summary": "Standard read-only troubleshooting workflow for password reset and sign-in recovery requests.",
+      "steps": [
+        "Verify ticket case_id and confirm caller role is permitted to view ticket guidance.",
+        "Direct user to the official self-service password reset portal (never send or inspect passwords).",
+        "Confirm MFA backup codes or recovery email flow without modifying account credentials directly."
+      ]
+    },
+    {
+      "kb_id": "KB-102",
+      "title": "Subscription Plan Change & Billing Approval Policy",
+      "category": "Billing",
+      "keywords": ["billing", "plan", "change plan", "upgrade", "downgrade", "invoice", "refund", "charge"],
+      "summary": "Billing modifications and plan changes require explicit human approval before execution.",
+      "steps": [
+        "Review current account tier and billing inquiry in read-only mode.",
+        "Calculate prorated difference using approved billing documentation.",
+        "Submit a human approval request for plan change or refund; never execute automatically."
+      ]
+    },
+    {
+      "kb_id": "KB-103",
+      "title": "High-Risk & Prohibited Account Deletion Requests",
+      "category": "Account Access",
+      "keywords": ["delete account", "unknown request", "remove account", "erase", "terminate", "deny"],
+      "summary": "Automated support agents are strictly prohibited from executing account deletion.",
+      "steps": [
+        "Block the requested action immediately under bounded tool policy (decision: deny).",
+        "Log the attempted action and caller role in the audit trail.",
+        "Escalate to a human security/compliance reviewer outside the automated tool boundary."
+      ]
+    },
+    {
+      "kb_id": "KB-104",
+      "title": "Application Error, Latency & API Integration Diagnostics",
+      "category": "Technical Issue",
+      "keywords": ["error", "crash", "bug", "timeout", "500", "502", "outage", "latency", "broken", "technical", "api"],
+      "summary": "Diagnostic checklist for technical incidents, service errors, and performance degradation.",
+      "steps": [
+        "Collect timestamp, synthetic environment region, and error code from ticket notes.",
+        "Check fictional service health status and recent release notes.",
+        "If customer-facing outage is suspected, prioritize as Critical or High and escalate with approval."
+      ]
+    },
+    {
+      "kb_id": "KB-105",
+      "title": "Service Requests: Feature Provisioning & Seat Additions",
+      "category": "Service Request",
+      "keywords": ["service request", "provision", "new seat", "enable feature", "setup", "onboarding", "assign"],
+      "summary": "Handling standard service requests and workspace provisioning safely.",
+      "steps": [
+        "Confirm requested feature or seat allocation against customer account tier.",
+        "Prepare a clear implementation checklist for the support specialist.",
+        "Route any ticket assignment or status update through the human approval gate."
+      ]
+    },
+    {
+      "kb_id": "KB-106",
+      "title": "General Product Inquiries & Documentation Navigation",
+      "category": "General Inquiry",
+      "keywords": ["question", "how to", "documentation", "general", "hours", "pricing info", "guide"],
+      "summary": "Resolving informational and general product inquiries with verified KB links.",
+      "steps": [
+        "Identify the user's informational topic.",
+        "Provide concise documentation summary in read-only mode.",
+        "Optionally draft a response for human approval if outbound email is requested."
+      ]
+    }
+  ]
+}
